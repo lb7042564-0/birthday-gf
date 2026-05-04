@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Generator - Birthday Project</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            text-align: center;
+            max-width: 600px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .qr-container {
+            margin: 30px 0;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+        }
+        .qr-code {
+            width: 256px;
+            height: 256px;
+            margin: 0 auto;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+        .info {
+            margin: 20px 0;
+            font-size: 1.1rem;
+            line-height: 1.6;
+        }
+        .url-display {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-family: monospace;
+            word-break: break-all;
+        }
+        .btn {
+            background: linear-gradient(45deg, #ff6b9d, #c44569);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin: 10px;
+            transition: transform 0.3s ease;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        .network-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-size: 0.9rem;
+        }
+        .warning {
+            background: rgba(255, 255, 255, 0.1);
+            border-left: 4px solid #ff6b9d;
+            padding: 15px;
+            margin: 20px 0;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎉 QR Code for Thavry's Birthday! 🎉</h1>
+
+        <div class="qr-container">
+            <h2>Scan to Access the Birthday Celebration</h2>
+            <div id="qrcode" class="qr-code"></div>
+        </div>
+
+        <div class="info">
+            <p><strong>📱 Scan this QR code with your phone's camera</strong></p>
+            <p><strong>💻 Or click the button below to open directly</strong></p>
+        </div>
+
+        <div class="url-display" id="urlDisplay">
+            Loading URL...
+        </div>
+
+        <button class="btn" onclick="openBirthdayPage()">🎂 Open Birthday Page</button>
+        <button class="btn" onclick="copyURL()">📋 Copy URL</button>
+        <button class="btn" onclick="refreshQR()">🔄 Refresh QR Code</button>
+
+        <div class="network-info">
+            <h3>🌐 Network Information</h3>
+            <p><strong>Local Access:</strong> Works on this computer only</p>
+            <p><strong>Network Access:</strong> Share with others on the same WiFi</p>
+            <p><strong>Current Date:</strong> <span id="currentDate"></span></p>
+        </div>
+
+        <div class="warning">
+            <h3>⚠️ Important Notes:</h3>
+            <ul>
+                <li>The web server must be running for the QR code to work</li>
+                <li>For others to access, they need to be on the same network</li>
+                <li>The birthday page is optimized for mobile devices</li>
+                <li>Make sure your firewall allows local connections</li>
+            </ul>
+        </div>
+
+        <div class="info">
+            <p><strong>🎈 Happy Birthday Thavry! May 4, 2026 🎈</strong></p>
+            <p>This QR code leads to a special birthday surprise!</p>
+        </div>
+    </div>
+
+    <!-- QR Code Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        let qrCode;
+        let currentURL = '';
+
+        function getLocalIP() {
+            // Try to get local IP for network access
+            return new Promise((resolve) => {
+                const pc = new RTCPeerConnection();
+                pc.createDataChannel('');
+                pc.createOffer().then(offer => pc.setLocalDescription(offer));
+                pc.onicecandidate = (ice) => {
+                    if (!ice || !ice.candidate || !ice.candidate.candidate) return;
+                    const ip = ice.candidate.candidate.split(' ')[4];
+                    if (ip && ip !== '127.0.0.1') {
+                        resolve(ip);
+                        pc.close();
+                    }
+                };
+                // Fallback to localhost if IP detection fails
+                setTimeout(() => resolve('localhost'), 1000);
+            });
+        }
+
+        async function generateQRCode() {
+            try {
+                const localIP = await getLocalIP();
+                const port = window.location.port || '8000';
+                const protocol = window.location.protocol;
+
+                // Try network IP first, fallback to localhost
+                let url = `${protocol}//${localIP}:${port}/index.html`;
+
+                // Test if the URL is accessible
+                try {
+                    await fetch(url, { mode: 'no-cors' });
+                } catch (e) {
+                    // Fallback to localhost if network IP doesn't work
+                    url = `${protocol}//localhost:${port}/index.html`;
+                }
+
+                currentURL = url;
+
+                // Clear previous QR code
+                const qrContainer = document.getElementById('qrcode');
+                qrContainer.innerHTML = '';
+
+                // Generate new QR code
+                qrCode = new QRCode(qrContainer, {
+                    text: url,
+                    width: 256,
+                    height: 256,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+
+                document.getElementById('urlDisplay').textContent = url;
+                document.getElementById('currentDate').textContent = new Date().toLocaleDateString();
+
+            } catch (error) {
+                console.error('Error generating QR code:', error);
+                // Fallback to localhost
+                const fallbackURL = `${window.location.protocol}//localhost:${window.location.port || '8000'}/index.html`;
+                currentURL = fallbackURL;
+
+                const qrContainer = document.getElementById('qrcode');
+                qrContainer.innerHTML = '';
+
+                qrCode = new QRCode(qrContainer, {
+                    text: fallbackURL,
+                    width: 256,
+                    height: 256,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+
+                document.getElementById('urlDisplay').textContent = fallbackURL;
+                document.getElementById('currentDate').textContent = new Date().toLocaleDateString();
+            }
+        }
+
+        function openBirthdayPage() {
+            if (currentURL) {
+                window.open(currentURL, '_blank');
+            } else {
+                alert('QR code not generated yet. Please wait...');
+            }
+        }
+
+        function copyURL() {
+            if (currentURL) {
+                navigator.clipboard.writeText(currentURL).then(() => {
+                    alert('URL copied to clipboard!');
+                }).catch(() => {
+                    // Fallback for older browsers
+                    const textArea = document.createElement('textarea');
+                    textArea.value = currentURL;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    alert('URL copied to clipboard!');
+                });
+            } else {
+                alert('URL not available yet. Please wait...');
+            }
+        }
+
+        function refreshQR() {
+            generateQRCode();
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            generateQRCode();
+        });
+
+        // Auto-refresh QR code every 30 seconds (in case IP changes)
+        setInterval(generateQRCode, 30000);
+    </script>
+</body>
+</html>
